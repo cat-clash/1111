@@ -1,0 +1,40 @@
+name: CI
+
+# 每次 push 到 main / 任何 PR 都跑：单元测试 + 插件自检（scripts/check.mjs）。
+#
+# 为什么两个都要跑：
+#   · npm test      —— 行为正确性（479 条，纯离线，零外部依赖）
+#   · npm run check —— 市场/发版契约（provider 名、图标、files 白名单、版本三处一致、
+#                      敏感信息扫描）。这些错了 npm 包照样发布成功，只是用户装上用不了。
+#
+# 平台：插件声称 PC（Windows）+ 手机（Termux/PRoot = Linux）都支持，
+#       所以两边都跑，避免只在 Windows 上绿。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} · node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        node: [22]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      # 插件运行时零依赖，不需要 npm ci；直接跑测试即可。
+      - name: 单元测试
+        run: npm test
+
+      - name: 插件自检
+        run: npm run check

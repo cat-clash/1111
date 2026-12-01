@@ -1,0 +1,140 @@
+/* 首行文本面板 —— 只有一个按钮，高度恒为一行。
+ *
+ * ⚠ 宿主给「首行文本」这一块的高度只有**一行**：面板里多出任何一行
+ *   （第二个 label、状态行、padding）都会把下面的「高级」挤上来重叠。
+ *   所以这里不写 value 区块、不写固定 min-height、不做上下 padding。
+ *
+ * 颜色/字体交给 bridge 的 :where() 基础样式，深浅色自动跟随 magpie。 */
+
+.fl {
+  padding: 0;
+  margin: 0;
+  line-height: 1.2;
+}
+
+/* 按钮做成「一行文字链接」：没有边框、没有背景、没有 padding，
+   高度严格等于字号（12px），比宿主给的那块还矮，绝不可能顶到下一行。
+   实测：带边框/padding 的方块按钮（≈28px）会压到「高级」上。 */
+.fl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--magpie-muted, #888);
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.fl-btn:hover {
+  color: var(--magpie-fg, inherit);
+  text-decoration-style: solid;
+}
+
+/* 对话框里的按钮要保留方块样式（那里不受高度限制） */
+dialog .fl-btn {
+  padding: 4px 10px;
+  border: 1px solid var(--magpie-line, #3a3a3a);
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+  line-height: 1.2;
+}
+
+dialog .fl-btn:hover {
+  background: var(--magpie-hover, rgba(127, 127, 127, 0.14));
+}
+
+/* 值：单行省略，不换行（换行就等于多占一行高度） */
+.fl-btn #value {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fl-chevron {
+  flex: 0 0 auto;
+  opacity: 0.55;
+}
+
+.fl-primary {
+  border-color: var(--magpie-accent, #4c8dff);
+  color: var(--magpie-accent, #4c8dff);
+}
+
+/* 状态行：只有「已保存 / 保存失败」时才存在，空着时完全不占高度 */
+.fl-status {
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+  color: var(--magpie-green, #3ba55d);
+}
+
+.fl-status:empty {
+  display: none;
+}
+
+/* 对话框：点按钮才出现，不影响卡片里的一行高度 */
+.fl-dialog {
+  width: min(520px, calc(100vw - 48px));
+  border: 1px solid var(--magpie-line, #3a3a3a);
+  border-radius: 10px;
+  padding: 16px;
+  background: var(--magpie-bg, #1e1e1e);
+  color: inherit;
+}
+
+.fl-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.fl-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fl-form h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fl-form .muted {
+  margin: 0;
+  font-size: 12px;
+  color: var(--magpie-muted, #888);
+  line-height: 1.5;
+}
+
+.fl-form input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 8px;
+  border: 1px solid var(--magpie-line, #3a3a3a);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+
+.fl-form input::placeholder {
+  color: var(--magpie-faint, #777);
+}
+
+.fl-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
