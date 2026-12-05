@@ -83,6 +83,35 @@ export async function directFetch(input, init) {
 const DIRECT_HTTPS_AGENT = new https.Agent({ keepAlive: true, maxSockets: 8 })
 const DIRECT_HTTP_AGENT = new http.Agent({ keepAlive: true, maxSockets: 8 })
 
+// ── keep-alive 空闲 socket 的 error 兜底（2026-12-05）───────────────────
+//
+// 事故形状：上游（腾讯 Marvis）主动断开空闲复用连接时，Bun 的 node:http 兼容层
+// 把 'socket hang up' 发到**没有请求挂着的 socket** 上 —— 空 socket 没有任何
+// 'error' listener，于是升级成 uncaughtException，整个插件宿主进程 exit 1，
+// 正在流式返回的请求被拦腰截断（HTTP 200 头早已发出）：
+//
+//   plugin: error: socket hang up
+//     at destroyRequestOnSocketNT (node:_http_client:529:19)
+//     at onSocketNT (node:_http_client:541:29)
+//   gateway: ... failed: 200 after 13.868s: 腾讯 Marvis Final TENCENT:
+//            connection lost mid-reply (the plugin host quit: exit status 1)
+//
+// 修法：连接归还连接池（'free'）时给 socket 挂一个静默 'error' listener。
+// 真实请求的失败仍由 directRequest 里的 req.on("error", fail) 决定，语义不变。
+/** @param {import("node:net").Socket} socket */
+const idleSocketGuard = (socket) => {
+  try {
+    // 幂等：同一 socket 可能被 'free' 多次（多次请求复用它），
+    // 每次都挂新 listener 会累积（MaxListenersExceededWarning: 11 error listeners）。
+    if (typeof socket.listenerCount === "function" && socket.listenerCount("error") > 0) return
+    socket.on("error", () => {})
+  } catch {
+    /* socket 已销毁 */
+  }
+}
+DIRECT_HTTPS_AGENT.on("free", idleSocketGuard)
+DIRECT_HTTP_AGENT.on("free", idleSocketGuard)
+
 /** 传输通道开关：默认 "https"（node:https 直连）；显式设 "fetch" 回退 directFetch */
 export function directTransport() {
   const t = String(process.env.MARVIS_DIRECT_TRANSPORT ?? "").trim().toLowerCase()

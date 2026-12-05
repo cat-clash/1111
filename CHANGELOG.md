@@ -1,3 +1,41 @@
+## 0.9.11 — 2026-12-05
+
+**宿主不再被连接层异常打死：修「200 · 失败」（已发出 200 后断流）与命令行 keep-alive 连接池的 error 逃逸；另加 TDZ 栈插桩**
+
+- **现象**：magpie 账号卡片出现红色状态行 `200 · 失败 · 20 秒后恢复`。
+  这不是成功码被误判 —— 是**响应头已经发出（HTTP 200）之后**，插件宿主进程退出，
+  流被拦腰截断，magpie 只能记 `status=200 + err`。`usage.jsonl` 里的形状：
+
+  ```
+  2026-12-05T16:52:14  status=200  account=QQ·A.  in=0 out=0  ms=13868
+    err = 腾讯 Marvis Final TENCENT: connection lost mid-reply (the plugin host quit: exit status 1)
+  ```
+
+- **根因**：主补全通道是 `node:https` 强制直连 + **keepAlive 连接池**
+  （`src/marvis/directnet.mjs` 的 `new https.Agent({ keepAlive: true, maxSockets: 8 })`）。
+  上游主动断掉空闲复用连接时，Bun 1.4.5 的 node:http 兼容层把 `socket hang up`
+  发到**没有请求挂着的 socket** 上 —— 空 socket 没有任何 `'error'` listener，
+  于是升级成 uncaughtException，整个插件宿主 `exit 1`。日志形态：
+
+  ```
+  plugin: error: socket hang up
+    at destroyRequestOnSocketNT (node:_http_client:529:19)
+    at onSocketNT (node:_http_client:541:29)
+  gateway: ... failed: 200 after 13.868s: connection lost mid-reply (the plugin host quit: exit status 1)
+  ```
+
+- **修复**（两处，语义不变）：
+  1. `directnet.mjs`：给两个 agent 的 `'free'` 事件挂**幂等**的空闲 socket `'error'` 兜底
+     （`listenerCount("error") > 0` 时跳过，避免监听器累积触发 `MaxListenersExceededWarning`）；
+  2. `index.mjs`：进程级窄兜底 —— 只吞连接层错误（`socket hang up` / `ECONNRESET` /
+     `EPIPE` / 管道被关），其他异常照旧抛出，不掩盖真 bug。
+- **验证**：修复前 16:52–17:02 连续 4 次宿主崩溃 + 2 次 `200` 断流；修复后（宿主多次重启加载新代码）
+  同日 17:05–17:41 共 60+ 条 marvis 请求**全部 200**，`socket hang up` 与
+  `connection lost mid-reply` **零新增**。`node --check` 三文件 rc=0。
+- **附带**：`loader.mjs` 的 catch 里留了一行**一次性插桩** —— 命中
+  `Cannot access 'body' before initialization`（TDZ，历史 22 条 502 都是它）时打印完整栈，
+  便于下一次复发直接拿到 文件:行号；不影响正常路径。
+
 ## 0.9.10 — 2026-12-05
 
 **修 `normalizeTools` 补不到「裸属性字典」工具 schema 的盲区（Marvis 400 3000101 的真实根因）**

@@ -20,6 +20,20 @@
 //
 // 非官方插件：Marvis 的接口随时可能变，边界见 README「已知边界」。
 
+// ── 宿主进程兜底（2026-12-05）───────────────────────────────────────────
+// 连接层错误（socket hang up / ECONNRESET / EPIPE / 管道被关）在 Bun 里可能从
+// 已经没人持有的 socket 上冒成 uncaughtException，直接打死插件宿主进程，把
+// 正在流式的响应截断（HTTP 200 已发出 → magpie 记 "connection lost mid-reply"，
+// GUI 卡片就是「200 · 失败」）。这类错误只该让**那一个**请求失败，不该杀进程。
+// 其他任何异常照旧抛出，不掩盖真 bug。
+const _hostErrorGuard = (err) => {
+  const msg = String((err && err.message) || err || "")
+  if (/socket hang up|ECONNRESET|EPIPE|pipe has been ended|pipe is being closed/i.test(msg)) return
+  throw err
+}
+process.on("uncaughtException", _hostErrorGuard)
+process.on("unhandledRejection", _hostErrorGuard)
+
 import { configHook } from "./src/hooks/config.mjs"
 import { authHooks } from "./src/auth.mjs"
 import { modelsHook } from "./src/hooks/models.mjs"

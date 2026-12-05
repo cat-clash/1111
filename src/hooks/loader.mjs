@@ -1146,6 +1146,10 @@ export function loaderHook(input, options = {}) {
           // 0.9.2：到「上游吐头」的耗时（含网络往返 + 上游排队 + 预填充，不含正文生成）
           upstreamMs = Date.now() - upstreamStartedAt
         } catch (err) {
+          // [marvis-tdz] 临时诊断：抓 502 Cannot access 'body' 的完整栈（定位后删除）
+          if (/body' before initialization/.test(String(err?.message ?? err))) {
+            console.error("[marvis-tdz] STACK:", err?.stack ?? err)
+          }
           if (err instanceof HeaderUnavailable) {
             return errorResponse(503, "header_unavailable", `请求头构造失败：${err.message}`)
           }
