@@ -1,6 +1,6 @@
 # 腾讯 Marvis · magpie / OpenCode 供应商插件
 
-> `0.9.11` · provider id 固定为 **`marvis`**（已有账号、路由组、模型配置全部无缝沿用）
+> `0.9.12` · provider id 固定为 **`marvis`**（已有账号、路由组、模型配置全部无缝沿用）
 >
 > 本文档只描述当前代码的行为；PC 为主，手机经本地网关（`gateway/`）使用。版本变更历史见 [`CHANGELOG.md`](./CHANGELOG.md)。
 

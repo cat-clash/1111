@@ -1257,6 +1257,18 @@ export function loaderHook(input, options = {}) {
           /* 读不出来就按状态码判 */
         }
 
+        // [marvis-5xx] 临时诊断（2026-12-05 18:5x）：卡片上「502 · 失败」在 usage/timing
+        // 里都找不到对应记录，说明它来自重试链里的**失败尝试**。这里把上游 5xx 原样记一行，
+        // 定位到是上游返的还是宿主交接期返的；确认后删除。
+        if (response.status >= 500) {
+          console.error(
+            "[marvis-5xx] upstream status=",
+            response.status,
+            "body=",
+            JSON.stringify(String(text ?? "").slice(0, 300)),
+          )
+        }
+
         if (AUTH_EXPIRED.test(text) || response.status === 401) {
           return errorResponse(401, "sign_in_expired", "Marvis 登录态已过期，请重新登录。", {
             "X-Magpie-Sign-In": "expired",
