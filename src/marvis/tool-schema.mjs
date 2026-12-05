@@ -29,7 +29,16 @@ export function withObjectType(schema) {
   let changed = false
   /** @type {Record<string, any>} */
   const out = { ...schema }
-  if (out.properties && typeof out.properties === "object" && !out.type) {
+  // 2026-12-05 修复：裸属性字典（如 rea_kit 的 8 个工具，parameters 直接是
+  // {"tool":{...}} 或空 {}，没有 type/properties 包装）此前补不到 —— 旧判据
+  // `out.properties && !out.type` 要求先有 properties。Marvis 严格校验要求每个
+  // parameters 顶层带 type:"object"，裸字典/空对象原样透传必回 400 3000101。
+  // 新判据：任何对象 schema 只要没有 type 且不是 JSON Schema 关键字容器
+  // （$ref / anyOf / oneOf / allOf / not 等），一律补 type:"object"。
+  // 裸字典的键（tool/arguments/repo…）会被当成 properties 之外的未知关键字，
+  // Marvis 只看 type，实测补上后即 200。
+  const hasSchemaKeyword = out.type || out.$ref || out.anyOf || out.oneOf || out.allOf || out.not
+  if (!hasSchemaKeyword) {
     out.type = "object"
     changed = true
   }

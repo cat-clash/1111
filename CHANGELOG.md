@@ -1,3 +1,25 @@
+## 0.9.10 — 2026-12-05
+
+**修 `normalizeTools` 补不到「裸属性字典」工具 schema 的盲区（Marvis 400 3000101 的真实根因）**
+
+- **现象**：带 rea_kit_* 工具的请求打到 Marvis `/v1/chat/completions` 一律
+  `400 {"code":3000101,"msg":"invalid parameter"}`，252 字节的小请求也倒；
+  同会话短请求（无该工具）200。此前 0.9.5–0.9.9 的波次重试方向（已于 12-04 删除）
+  针对的「间歇抖动」只是表象，本版把根因钉死。
+- **根因**：上游 DSH 插件（dsh-plugin-rea-kit ≤0.1.2）的 8 个 `rea_kit_*` 工具把
+  `parameters` 写成**裸属性字典**（`{}` 或 `{"tool":{...}}`，无
+  `type:"object"` / `properties` 包装）。`tool-schema.mjs` 的 `withObjectType()`
+  旧判据 `if (out.properties && !out.type)` 要求先有 `properties`，裸字典与空对象
+  补不到，原样透传给 Marvis 的严格校验即 400。
+- **修复**：判据改为「任何对象 schema 只要不带 `type` 且不是 JSON Schema 关键字
+  容器（`$ref` / `anyOf` / `oneOf` / `allOf` / `not`），一律补 `type:"object"`」；
+  递归遍历不变，标准 schema 与 `$ref` 完全不动。
+- **验证**：node 直调 `normalizeTools()` —— `{}`→`{"type":"object"}`、裸字典补上
+  type、标准 schema/$ref 原样；端到端经 magpie 网关：裸 schema 工具修复前 400
+  3000101 → 修复后 200（252B 与 623B 两个用例）；`node --check` rc=0。
+- **配套**：dsh-plugin-rea-kit 0.1.3 已在源头把 8 个工具改成标准 schema；
+  本版兼容层对其他仍有裸 schema 的工具继续兜底（双保险）。
+
 ## 0.9.4 — 2026-11-30
 
 **README 的默认值表改为从源码生成：文档再也不会停在旧数字上**
